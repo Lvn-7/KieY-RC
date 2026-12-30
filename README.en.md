@@ -1,4 +1,4 @@
-# KieY-RC
+# KieY-RC — Lightweight Screen Recorder & Video Editor for Ubuntu/Linux
 
 [简体中文](README.md) · English
 
@@ -9,6 +9,25 @@ You record your screen, cut out the wait, and turn the clip into a GIF. Then you
 **KieY-RC** brings all those steps into one lightweight Ubuntu app. Select a region, record your demo, and edit it once. Export a narrated **MP4** for your presentation and a looping **GIF** for your docs. You can set a target size for each file.
 
 **Recording requires X11 / Xorg.** On Wayland you can edit and export existing videos. Click **English** on the recorder to switch languages.
+
+## Demo
+
+This 18-second demo shows how to record a region, cut out a section, and set a target size for a looping GIF. Recorded, edited, and exported using KieY-RC itself.
+
+![Select a region, record the screen, cut a clip, and export a GIF in KieY-RC](docs/demo-en.gif)
+
+## Features
+
+- **Screen recording** — Capture a full screen, a window, or a custom region. Set the frame rate, hide the cursor, enable a countdown, or pause and resume recording.
+- **Dual-track audio** — Record system audio and your microphone separately. Detach audio to move, split, or adjust the volume of individual clips.
+- **Built-in video editor** — Preview frame by frame, split clips, trim the ends, or cut out a section. Set each clip’s speed from 0.5× to 2×.
+- **Cropping** — Draw a custom crop or choose an aspect ratio such as 16:9, 9:16, or 1:1.
+- **MP4 and GIF export** — Choose a resolution and frame rate. Mix both audio tracks into an MP4 or create a looping GIF.
+- **Video and GIF compression** — Aim for a file size of 3, 5, or 10 MB. The final size depends on the duration and content.
+
+KieY-RC is an [MIT-licensed](LICENSE) open-source desktop app built with C++17, Qt 5 or 6, and FFmpeg. The interface is available in English and Simplified Chinese.
+
+## Screenshots
 
 ![Recorder with capture modes and audio sources on the left and recording controls on the right](docs/recorder-en.png)
 

@@ -10,3 +10,5 @@ CMakeLists.txt.user*
 *.mkv
 *.mp4
 *.gif
+!/docs/demo.gif
+!/docs/demo-en.gif
