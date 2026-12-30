@@ -1,0 +1,12 @@
+<RCC>
+  <qresource prefix="/">
+    <file>check.svg</file>
+    <file>style.qss</file>
+    <file>launcher.qss</file>
+    <file>mark.svg</file>
+    <file>capture.svg</file>
+    <file>chevrons.svg</file>
+    <file>step-up.svg</file>
+    <file>step-down.svg</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,96 @@
+name: Ubuntu
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Ubuntu ${{ matrix.ubuntu }} · Qt ${{ matrix.qt }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.ubuntu }}
+    env:
+      LANG: C.UTF-8
+    strategy:
+      matrix:
+        include:
+          - ubuntu: '22.04'
+            qt: 5
+            packages: qtbase5-dev libqt5svg5
+          - ubuntu: '24.04'
+            qt: 6
+            packages: qt6-base-dev libqt6svg6 qt6-qpa-plugins libxcb-cursor0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build and test dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git build-essential cmake libx11-dev dpkg-dev file \
+            ffmpeg pulseaudio-utils fonts-noto-cjk xvfb xauth ${{ matrix.packages }}
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          SOURCE_DATE_EPOCH=$(git -c safe.directory="$GITHUB_WORKSPACE" log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" >> "$GITHUB_ENV"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DQT_VERSION_MAJOR=${{ matrix.qt }}
+          cmake --build build --parallel 2
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Package for Ubuntu
+        working-directory: build
+        env:
+          UBUNTU: ${{ matrix.ubuntu }}
+        run: |
+          cpack -G DEB -D "CPACK_DEBIAN_PACKAGE_RELEASE=1+ubuntu$UBUNTU"
+          version=$(dpkg-deb -f ./kiey-rc_*.deb Version)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v${version%%-*}" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME must match the CMake version v${version%%-*}"
+            exit 1
+          fi
+          test "$(dpkg-deb -f ./kiey-rc_*.deb Architecture)" = amd64
+          apt-get --simulate install ./kiey-rc_*.deb
+          mv ./kiey-rc_*.deb "KieY-RC-ubuntu-$UBUNTU-amd64.deb"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.ubuntu }}
+          path: build/KieY-RC-ubuntu-*.deb
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: deb-*
+          path: dist
+          merge-multiple: true
+      - name: Publish both packages and checksums
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum KieY-RC-ubuntu-{22.04,24.04}-amd64.deb > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "KieY-RC $GITHUB_REF_NAME" --generate-notes \
+            --notes "Download the .deb for your Ubuntu version (amd64). Screen capture requires X11 / Xorg.
+
+          下载与系统版本对应的 .deb 安装包。录屏需要 X11 / Xorg。" \
+            KieY-RC-ubuntu-{22.04,24.04}-amd64.deb SHA256SUMS

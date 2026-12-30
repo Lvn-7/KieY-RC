@@ -1,0 +1,12 @@
+/build*/
+/dist/
+/.cache/
+/.idea/
+/.vscode/
+*.user
+CMakeLists.txt.user*
+*.AppImage
+*.deb
+*.mkv
+*.mp4
+*.gif

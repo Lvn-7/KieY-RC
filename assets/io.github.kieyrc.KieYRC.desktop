@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=KieY-RC
+GenericName=Screen Recorder
+GenericName[zh_CN]=录屏与剪辑
+Exec=kiey-rc %f
+Icon=kiey-rc
+Categories=AudioVideo;Video;Recorder;
+Terminal=false
+StartupWMClass=KieY-RC
