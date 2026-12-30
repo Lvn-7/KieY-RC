@@ -10,16 +10,11 @@
 
 **录屏需要 X11 / Xorg**。Wayland 下可以剪辑和导出已有视频。录制台顶部可切换中英文。
 
-<details>
-<summary>查看截图 · 录制、剪辑与导出</summary>
-
 ![录制台，左侧选择画面与音源，右侧设置录制参数](docs/recorder.png)
 
 ![剪辑台，示例将中段设为 1.5 倍速，使用模拟数据和合成音轨](docs/editor.png)
 
 ![导出窗口，选择 MP4、混合两条音轨，目标约 5 MB](docs/export.png)
-
-</details>
 
 ## 直接下载安装
 

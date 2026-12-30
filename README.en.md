@@ -10,16 +10,11 @@ You record your screen, cut out the wait, and turn the clip into a GIF. Then you
 
 **Recording requires X11 / Xorg.** On Wayland you can edit and export existing videos. Click **English** on the recorder to switch languages.
 
-<details>
-<summary>Screenshots · Recorder, editor and export</summary>
-
 ![Recorder with capture modes and audio sources on the left and recording controls on the right](docs/recorder-en.png)
 
 ![Editor with the middle clip at 1.5×, using synthetic data and audio](docs/editor-en.png)
 
 ![MP4 export with both audio tracks mixed and a 5 MB target](docs/export-en.png)
-
-</details>
 
 ## Download and install
 
