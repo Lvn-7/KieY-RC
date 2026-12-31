@@ -10,7 +10,7 @@
 
 **Ubuntu 下录屏需要 X11 / Xorg**。Wayland 下可以剪辑和导出已有视频。录制台顶部可切换中英文。
 
-[Windows 11 x64 版](#windows-11-x64) 使用 GDI 录屏、WASAPI 录制系统声音和麦克风，无需 X11。
+[Windows 11 x64 版](#直接下载安装) 使用 GDI 录屏、WASAPI 录制系统声音和麦克风，无需 X11。
 
 ## 操作演示
 
@@ -39,9 +39,12 @@ KieY-RC 是一款支持简体中文和英文的开源桌面应用，采用 [MIT 
 
 ## 直接下载安装
 
-[![下载 Ubuntu 22.04 amd64](docs/download-ubuntu-22.04.svg)](https://github.com/Lvn-7/KieY-RC/releases/latest/download/KieY-RC-ubuntu-22.04-amd64.deb)
+[![下载 Ubuntu 22.04 amd64](docs/download-ubuntu-22.04.svg)](https://github.com/Lvn-7/KieY-RC/releases/download/v0.1.0/KieY-RC-ubuntu-22.04-amd64.deb)
+[![下载 Windows 11 x64 便携版](docs/download-windows-x64.svg)](https://github.com/Lvn-7/KieY-RC/releases/download/v0.1.0-windows-beta.1/KieY-RC-windows-x64.zip)
 
-点击上方按钮或从 [Releases](https://github.com/Lvn-7/KieY-RC/releases) 下载 `.deb`，在下载目录运行以下命令。
+**Windows**　解压 `KieY-RC-windows-x64.zip`，运行 `kiey-rc.exe`。
+
+**Ubuntu**　点击上方 Ubuntu 按钮或从 [Releases](https://github.com/Lvn-7/KieY-RC/releases) 下载 `.deb`，在下载目录运行以下命令。
 
 ```bash
 sudo apt install ./KieY-RC-ubuntu-22.04-amd64.deb
@@ -75,7 +78,7 @@ cd KieY-RC
 
 ## Windows 11 x64
 
-**便携版**　从 [Releases](https://github.com/Lvn-7/KieY-RC/releases) 下载 `KieY-RC-windows-x64.zip`，解压后运行 `kiey-rc.exe`。窗口录制时请保持目标窗口展开。
+窗口录制时请保持目标窗口展开。
 
 **从源码构建**　在 [MSYS2](https://www.msys2.org/) UCRT64 终端安装工具链和 Qt 6。
 

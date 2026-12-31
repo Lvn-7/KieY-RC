@@ -10,7 +10,7 @@ You record your screen, cut out the wait, and turn the clip into a GIF. Then you
 
 **Recording on Ubuntu requires X11 / Xorg.** On Wayland you can edit and export existing videos. Click **English** on the recorder to switch languages.
 
-The [Windows 11 x64 build](#windows-11-x64) uses GDI for screen capture and WASAPI for system and microphone audio. It does not require X11.
+The [Windows 11 x64 build](#download-and-install) uses GDI for screen capture and WASAPI for system and microphone audio. It does not require X11.
 
 ## Demo
 
@@ -39,9 +39,12 @@ KieY-RC is an [MIT-licensed](LICENSE) open-source desktop app built with C++17, 
 
 ## Download and install
 
-[![Download Ubuntu 22.04 amd64](docs/download-ubuntu-22.04.svg)](https://github.com/Lvn-7/KieY-RC/releases/latest/download/KieY-RC-ubuntu-22.04-amd64.deb)
+[![Download Ubuntu 22.04 amd64](docs/download-ubuntu-22.04.svg)](https://github.com/Lvn-7/KieY-RC/releases/download/v0.1.0/KieY-RC-ubuntu-22.04-amd64.deb)
+[![Download Windows 11 x64 portable ZIP](docs/download-windows-x64.svg)](https://github.com/Lvn-7/KieY-RC/releases/download/v0.1.0-windows-beta.1/KieY-RC-windows-x64.zip)
 
-Download the package above or from [Releases](https://github.com/Lvn-7/KieY-RC/releases). Run this command in the download directory.
+**Windows** — Extract `KieY-RC-windows-x64.zip` and run `kiey-rc.exe`.
+
+**Ubuntu** — Download the `.deb` using the Ubuntu button above or from [Releases](https://github.com/Lvn-7/KieY-RC/releases). Run this command in the download directory.
 
 ```bash
 sudo apt install ./KieY-RC-ubuntu-22.04-amd64.deb
@@ -75,7 +78,7 @@ Already have the source? Run `./run.sh` in the project directory. It rebuilds ch
 
 ## Windows 11 x64
 
-**Portable build** — Download `KieY-RC-windows-x64.zip` from [Releases](https://github.com/Lvn-7/KieY-RC/releases), extract it and run `kiey-rc.exe`. Keep the target window visible while recording.
+Keep the target window visible while recording.
 
 **Build from source** — Install the toolchain and Qt 6 in an [MSYS2](https://www.msys2.org/) UCRT64 shell.
 
