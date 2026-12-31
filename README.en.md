@@ -1,4 +1,4 @@
-# KieY-RC — Lightweight Screen Recorder & Video Editor for Ubuntu/Linux
+# KieY-RC — Lightweight Screen Recorder & Video Editor for Windows and Ubuntu Linux
 
 [简体中文](README.md) · English
 
@@ -6,9 +6,9 @@
 
 You record your screen, cut out the wait, and turn the clip into a GIF. Then you drop it into PowerPoint, watch the file size jump, and go looking for a compression tool.
 
-**KieY-RC** brings all those steps into one lightweight Ubuntu app. Select a region, record your demo, and edit it once. Export a narrated **MP4** for your presentation and a looping **GIF** for your docs. You can set a target size for each file.
+**KieY-RC** brings all those steps into one lightweight desktop app for Windows and Ubuntu. Select a region, record your demo, and edit it once. Export a narrated **MP4** for your presentation and a looping **GIF** for your docs. You can set a target size for each file.
 
-**Recording requires X11 / Xorg.** On Wayland you can edit and export existing videos. Click **English** on the recorder to switch languages.
+**Recording on Ubuntu requires X11 / Xorg.** On Wayland you can edit and export existing videos. Click **English** on the recorder to switch languages.
 
 The [Windows 11 x64 build](#windows-11-x64) uses GDI for screen capture and WASAPI for system and microphone audio. It does not require X11.
 
