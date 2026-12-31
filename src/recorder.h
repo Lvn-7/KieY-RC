@@ -7,6 +7,10 @@
 #include <QVector>
 #include <memory>
 
+#ifdef Q_OS_WIN
+class WindowsCapture;
+#endif
+
 struct AudioSource {
     QString id;
     QString name;
@@ -15,8 +19,8 @@ struct AudioSource {
 };
 
 struct Capture {
-    QRect rect; // Native X11 pixels. Only the size is used for a window.
-    quint32 window = 0;
+    QRect rect; // Native screen pixels. Only the size is used for a window.
+    quintptr window = 0;
     int fps = 30;
     QString system;
     QString mic;
@@ -44,12 +48,17 @@ class Recorder : public QObject
     void started();
     void paused();
     void resumed();
+    void canceled();
     void finished(QString path);
     void failed(QString message);
 
   private:
-    enum State { Idle, Capturing, Pausing, Paused, Stopping, Joining } state = Idle;
+    enum State { Idle, Preparing, Capturing, Pausing, Paused, Stopping, Joining } state = Idle;
     Capture capture;
+#ifdef Q_OS_WIN
+    std::unique_ptr<WindowsCapture> winAudio;
+    QString captureError;
+#endif
     QProcess process;
     QTimer deadline;
     std::unique_ptr<QTemporaryDir> directory;
@@ -58,6 +67,7 @@ class Recorder : public QObject
     bool hasFrames = false;
 
     void recordSegment();
+    void startEncoder();
     void endSegment();
     void onExit(int code, QProcess::ExitStatus status);
     void combine();

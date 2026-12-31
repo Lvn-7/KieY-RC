@@ -1,5 +1,9 @@
 #include "recorder.h"
 #include "i18n.h"
+#include "mediatool.h"
+#ifdef Q_OS_WIN
+#include "windows/capture.h"
+#endif
 
 #include <QDateTime>
 #include <QDir>
@@ -10,6 +14,7 @@
 
 namespace
 {
+#ifndef Q_OS_WIN
 QJsonDocument pactl(const QStringList &args)
 {
     QProcess command;
@@ -21,6 +26,7 @@ QJsonDocument pactl(const QStringList &args)
     }
     return QJsonDocument::fromJson(command.readAllStandardOutput());
 }
+#endif
 
 QStringList labels(const Capture &c)
 {
@@ -34,6 +40,7 @@ QStringList labels(const Capture &c)
 }
 } // namespace
 
+#ifndef Q_OS_WIN
 QVector<AudioSource> Recorder::sources()
 {
     const auto devices = pactl({"list", "sources"}).array();
@@ -59,6 +66,7 @@ QVector<AudioSource> Recorder::sources()
     }
     return result;
 }
+#endif
 
 Recorder::Recorder(QObject *parent) : QObject(parent)
 {
@@ -114,17 +122,21 @@ void Recorder::start(const Capture &options)
         emit failed(i18n::text("录制区域或帧率无效。", "Invalid recording area or frame rate."));
         return;
     }
+#ifndef Q_OS_WIN
     if (qEnvironmentVariableIsEmpty("DISPLAY") || qEnvironmentVariable("XDG_SESSION_TYPE") == "wayland") {
         emit failed(i18n::text("当前版本仅支持 X11。请登录 Ubuntu on Xorg 后再录制。",
                                "Recording requires X11. Sign in to Ubuntu on Xorg to record."));
         return;
     }
+#endif
     const QFileInfo file(options.path);
     if (options.path.isEmpty() || file.exists() || !QDir().mkpath(file.absolutePath())) {
         emit failed(i18n::text("录制路径无效或文件已存在。请选择新的文件名。",
                                "Invalid recording path or file already exists. Choose a new filename."));
         return;
     }
+    segments = 0;
+    hasFrames = false;
     directory = std::make_unique<QTemporaryDir>(file.absolutePath() + "/kiey-XXXXXX");
     if (!directory->isValid()) {
         fail(i18n::text("无法创建录制目录，请检查磁盘空间和写入权限。",
@@ -132,17 +144,57 @@ void Recorder::start(const Capture &options)
         return;
     }
     capture = options;
+#ifdef Q_OS_WIN
+    // Do not open the desktop and audio devices twice on non-NVIDIA systems.
+    capture.hardware &= QFileInfo::exists(qEnvironmentVariable("SystemRoot") + "/System32/nvEncodeAPI64.dll");
+#else
     capture.hardware &= QFileInfo::exists("/dev/nvidiactl");
-    segments = 0;
+#endif
     recordSegment();
 }
 
 void Recorder::recordSegment()
 {
-    state = Capturing;
     errors.clear();
     hasFrames = false;
+#ifdef Q_OS_WIN
+    state = Preparing;
+    captureError.clear();
+    winAudio = std::make_unique<WindowsCapture>();
+    winAudio->prepare(capture, [this] { startEncoder(); }, [this](QString reason) {
+        if (!captureError.isEmpty())
+            return;
+        if (state == Preparing) {
+            fail(reason);
+            return;
+        }
+        // Flush the current MKV, but report a device failure even if FFmpeg exits cleanly.
+        captureError = reason;
+        state = Stopping;
+        endSegment();
+    });
+#else
+    startEncoder();
+#endif
+}
+
+void Recorder::startEncoder()
+{
+    state = Capturing;
     const QString fps = QString::number(capture.fps);
+#ifdef Q_OS_WIN
+    QStringList args;
+    int tracks = 0;
+    QString videoFilter;
+    const QString problem = winAudio->inputs(capture, args, tracks, videoFilter);
+    if (!problem.isEmpty()) {
+        fail(problem);
+        return;
+    }
+    if (tracks)
+        args << "-af" << "aresample=48000" << "-c:a" << "aac" << "-b:a" << "160k" << labels(capture);
+    args << "-vf" << videoFilter << "-r" << fps << "-fps_mode" << "cfr";
+#else
     const QRect r = capture.rect;
     const QString size = QString("%1x%2").arg(r.width()).arg(r.height());
     QString display = qEnvironmentVariable("DISPLAY");
@@ -195,8 +247,9 @@ void Recorder::recordSegment()
              << "-b:a" << "160k" << labels(capture);
 
     args << "-vf" << "setpts=PTS-" + origin + ",pad=ceil(iw/2)*2:ceil(ih/2)*2" << "-r" << fps << "-vsync"
-         << "1" << "-g" << fps << "-bf" << "0"
-         << "-pix_fmt" << "yuv420p";
+         << "1";
+#endif
+    args << "-g" << fps << "-bf" << "0" << "-pix_fmt" << "yuv420p";
     if (capture.hardware)
         args << "-c:v" << "h264_nvenc" << "-preset" << "p4" << "-tune" << "ll" << "-delay" << "0" << "-rc"
              << "constqp" << "-qp" << "18";
@@ -205,7 +258,7 @@ void Recorder::recordSegment()
 
     args << directory->filePath(QString::number(segments) + ".mkv");
     deadline.start(12000);
-    process.start("ffmpeg", args);
+    process.start(mediaTool("ffmpeg"), args);
 }
 
 void Recorder::pause()
@@ -224,6 +277,20 @@ void Recorder::resume()
 
 void Recorder::stop()
 {
+#ifdef Q_OS_WIN
+    if (state == Preparing) {
+        // A stop during device initialization must not start a delayed recording.
+        winAudio.reset();
+        if (segments) {
+            combine();
+        } else {
+            directory.reset();
+            state = Idle;
+            emit canceled();
+        }
+        return;
+    }
+#endif
     if (state == Paused) {
         combine();
     } else if (state == Pausing) {
@@ -245,6 +312,13 @@ void Recorder::endSegment()
 void Recorder::onExit(int code, QProcess::ExitStatus status)
 {
     deadline.stop();
+#ifdef Q_OS_WIN
+    winAudio.reset();
+    if (!captureError.isEmpty()) {
+        fail(captureError);
+        return;
+    }
+#endif
     if (code != 0 || status != QProcess::NormalExit) {
         if (capture.hardware && !hasFrames && !segments && state == Capturing &&
             errors.toLower().contains("nvenc")) {
@@ -299,7 +373,7 @@ void Recorder::combine()
     QStringList args{"-hide_banner", "-loglevel",     "error", "-n", "-f", "concat",
                      "-i",           list.fileName(), "-map",  "0",  "-c", "copy"};
     args << labels(capture) << directory->filePath("joined.mkv");
-    process.start("ffmpeg", args);
+    process.start(mediaTool("ffmpeg"), args);
 }
 
 void Recorder::publish(const QString &file)
@@ -319,7 +393,12 @@ void Recorder::fail(QString reason)
 {
     deadline.stop();
     state = Idle;
-    if (directory && directory->isValid() && (hasFrames || segments)) {
+#ifdef Q_OS_WIN
+    winAudio.reset();
+#endif
+    // FFmpeg may have written a short clip before its first progress report.
+    if (directory && directory->isValid() &&
+        (hasFrames || segments || QFileInfo(directory->filePath("0.mkv")).size() > 0)) {
         directory->setAutoRemove(false);
         reason += i18n::text("\n已保留录制片段：", "\nRecorded clips saved in ") + directory->path();
     }

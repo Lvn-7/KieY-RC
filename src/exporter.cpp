@@ -1,6 +1,7 @@
 #include "exporter.h"
 #include "audiofilters.h"
 #include "i18n.h"
+#include "mediatool.h"
 
 #include <QDir>
 #include <QJsonArray>
@@ -8,7 +9,13 @@
 #include <QJsonObject>
 #include <cmath>
 #include <cstdio>
+#ifdef Q_OS_WIN
+#include <QRegularExpression>
+#include <qt_windows.h>
+#include <filesystem>
+#else
 #include <sys/stat.h>
+#endif
 
 namespace
 {
@@ -21,9 +28,15 @@ double rate(const QString &text)
 
 bool sameFile(const QString &a, const QString &b)
 {
+#ifdef Q_OS_WIN
+    std::error_code error;
+    const bool equal = std::filesystem::equivalent(a.toStdWString(), b.toStdWString(), error);
+    return error ? QFileInfo(a) == QFileInfo(b) : equal;
+#else
     struct stat s{}, t{};
     return ::stat(QFile::encodeName(a), &s) == 0 && ::stat(QFile::encodeName(b), &t) == 0 &&
            s.st_dev == t.st_dev && s.st_ino == t.st_ino;
+#endif
 }
 
 QString decimal(double value)
@@ -99,6 +112,21 @@ QStringList mp4CodecOptions(const Output &out, double duration, bool audio)
 }
 } // namespace
 
+bool Output::validFileName(const QString &name)
+{
+    if (name.isEmpty() || name.contains('/') || name == "." || name == "..")
+        return false;
+#ifdef Q_OS_WIN
+    // Device names stay reserved with an extension, and ':' would select a data stream.
+    static const QRegularExpression invalid(
+        QStringLiteral(R"([\\<>:"|?*\x00-\x1f]|[ .]$|^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\.|$))"),
+        QRegularExpression::CaseInsensitiveOption);
+    return !invalid.match(name).hasMatch();
+#else
+    return true;
+#endif
+}
+
 struct Exporter::GifJob {
     QTemporaryFile palette;
     QStringList inputs;
@@ -123,8 +151,8 @@ Media probeMedia(const QString &path, QString *error)
     Media media;
     media.path = QFileInfo(path).absoluteFilePath();
     QProcess probe;
-    probe.start("ffprobe", {"-v", "error", "-of", "json", "-show_streams", "-show_entries", "format=duration",
-                            media.path});
+    probe.start(mediaTool("ffprobe"), {"-v", "error", "-of", "json", "-show_streams", "-show_entries",
+                                       "format=duration", media.path});
     if (!probe.waitForStarted(3000))
         return failure(i18n::text("无法启动 ffprobe，请安装 FFmpeg。",
                                   "Could not start ffprobe. Check your FFmpeg installation."));
@@ -208,7 +236,7 @@ void Exporter::start(const Media &m, const Edit &edit, const Output &out)
     if (busy())
         return;
     destination_ = QFileInfo(out.path).absoluteFilePath();
-    if (out.path.isEmpty() || QFileInfo(destination_).isDir())
+    if (!Output::validFileName(QFileInfo(out.path).fileName()) || QFileInfo(destination_).isDir())
         return emit failed(i18n::text("请选择导出文件。", "Choose an export file."));
     if (sameFile(m.path, destination_))
         return emit failed(i18n::text("不能覆盖原始素材，请另选文件名。",
@@ -333,7 +361,7 @@ void Exporter::start(const Media &m, const Edit &edit, const Output &out)
         args << mp4CodecOptions(out, duration_, audio);
         args << "-f" << "mp4" << path;
     }
-    process_.start("ffmpeg", args);
+    process_.start(mediaTool("ffmpeg"), args);
 }
 
 void Exporter::renderGif()
@@ -343,7 +371,7 @@ void Exporter::renderGif()
     args << "-i" << gif_->palette.fileName() << "-filter_complex"
          << gif_->graph + scaleTo(gif_->size) + ";[base][1:v]paletteuse=dither=bayer:diff_mode=rectangle[gif]"
          << "-map" << "[gif]" << "-loop" << (gif_->loop ? "0" : "-1") << "-f" << "gif" << target_->fileName();
-    process_.start("ffmpeg", args);
+    process_.start(mediaTool("ffmpeg"), args);
 }
 
 void Exporter::cancel()
@@ -383,11 +411,26 @@ void Exporter::complete(bool ok)
             const auto detail = QString::fromLocal8Bit(process_.readAllStandardError().right(800)).trimmed();
             error = i18n::text("导出失败。\n", "Export failed.\n") +
                     (detail.isEmpty() ? process_.errorString() : detail);
-        } else if (::rename(QFile::encodeName(temp), QFile::encodeName(destination_)) != 0)
-            error = i18n::text("无法保存文件，请检查目标路径和权限。",
-                               "Could not save the file. Check the path and permissions.");
-        else
+        } else {
+#ifdef Q_OS_WIN
+            // QTemporaryFile::close can retain its native handle for reopening.
+            // Release ownership before atomically replacing the destination.
             target_->setAutoRemove(false);
+            target_.reset();
+            const auto from = QDir::toNativeSeparators(temp).toStdWString();
+            const auto to = QDir::toNativeSeparators(destination_).toStdWString();
+            const bool saved = MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING);
+            if (!saved)
+                QFile::remove(temp);
+#else
+            const bool saved = ::rename(QFile::encodeName(temp), QFile::encodeName(destination_)) == 0;
+            if (saved)
+                target_->setAutoRemove(false);
+#endif
+            if (!saved)
+                error = i18n::text("无法保存文件，请检查目标路径和权限。",
+                                   "Could not save the file. Check the path and permissions.");
+        }
     }
     gif_.reset();
     target_.reset();

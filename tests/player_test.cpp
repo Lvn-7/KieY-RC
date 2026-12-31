@@ -96,6 +96,21 @@ int main(int argc, char **argv)
     waitFor([&] { return color.red() > 230; });
     require(player.position() == 1, "Editing at a join moved the cursor");
 
+#ifdef Q_OS_WIN
+    if (!app.arguments().contains("--audio"))
+        return 0;
+    player.load({path, {1440, 810}, 2, 20, {"Audio"}});
+    for (bool detached : {false, true}) {
+        edit.spans = {{.1, .5, .5}};
+        edit.detached = detached;
+        edit.audio[0] = {{1.2, 1.8, 1, .1}};
+        player.setEdit(edit);
+        player.seek(.2);
+        player.play();
+        waitFor([&] { return !player.playing(); });
+        require(player.position() == .5, "Windows audio preview stopped early");
+    }
+#else
     // Run the full preview graph but redirect the PulseAudio sink to PCM for inspection.
     QFile shim(dir.filePath("ffmpeg"));
     require(shim.open(QIODevice::WriteOnly), "Cannot create preview audio sink");
@@ -146,5 +161,6 @@ exec "$TEST_FFMPEG" "$@"
     player.play();
     waitFor([&] { return !player.playing(); });
     require(player.position() == .5, "Late audio failure stopped the video preview");
+#endif
     return 0;
 }

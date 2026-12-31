@@ -1,4 +1,5 @@
 #include "strip.h"
+#include "mediatool.h"
 #include <QProcess>
 #include <QTimer>
 #include <QtEndian>
@@ -21,7 +22,7 @@ template <class Consume> bool stream(const QStringList &options, Consume consume
     process.setStandardErrorFile(QProcess::nullDevice());
     QStringList args{
         "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1", "-filter_complex_threads", "1"};
-    process.start("ffmpeg", args + options, QIODevice::ReadOnly);
+    process.start(mediaTool("ffmpeg"), args + options, QIODevice::ReadOnly);
     if (!process.waitForStarted(2000))
         return false;
     while (process.state() != QProcess::NotRunning) {
@@ -61,7 +62,12 @@ QVector<QImage> tiles(const Media &m)
             args << "-ss" << number((i + 0.5) * m.duration / count) << "-noaccurate_seek";
         else
             filter = "fps=" + number(count / m.duration) + ":start_time=0:eof_action=pass,";
-        args << "-i" << m.path << "-map" << "0:V:0" << "-an" << "-vsync" << "0"
+        args << "-i" << m.path << "-map" << "0:V:0" << "-an"
+#ifdef Q_OS_WIN
+             << "-fps_mode" << "passthrough"
+#else
+             << "-vsync" << "0"
+#endif
              << "-frames:v" << QString::number(sparse ? 1 : count) << "-vf" << filter + scale << "-pix_fmt"
              << "bgra"
              << "-threads" << "1" << "-f" << "rawvideo" << "pipe:1";

@@ -562,6 +562,11 @@ Studio::Studio() : QWidget(nullptr, Qt::Window | Qt::FramelessWindowHint)
         pauseButton->setEnabled(true);
         controls->setWindowTitle(i18n::text("KieY-RC · 录制中", "KieY-RC · Recording"));
     });
+    connect(&recorder, &Recorder::canceled, this, [this, tick] {
+        tick->stop();
+        controls->hide();
+        idle();
+    });
     connect(&recorder, &Recorder::finished, this, [this, tick](const QString &path) {
         tick->stop();
         controls->hide();
@@ -642,7 +647,7 @@ void Studio::audioDevices()
     watcher->setFuture(QtConcurrent::run(&Recorder::sources));
 }
 
-void Studio::select(int index, QRect rect, QString name, quint32 id)
+void Studio::select(int index, QRect rect, QString name, quintptr id)
 {
     mode = index;
     modes->button(mode)->setChecked(true);
@@ -720,9 +725,13 @@ void Studio::selectMode(int index)
 
 void Studio::updateRecordButton()
 {
-    if (!desktop.available())
+    if (!desktop.available()) {
+#ifdef Q_OS_WIN
+        go->setText(i18n::text("桌面录制不可用", "Screen capture unavailable"));
+#else
         go->setText(i18n::text("录制需 Xorg 会话", "Requires Xorg"));
-    else if (countdown.isActive())
+#endif
+    } else if (countdown.isActive())
         go->setText(i18n::text("  %1 秒后录制 · 取消", "  %1 s · Cancel").arg(remaining));
     else
         go->setText(i18n::text("  开始录制", "  Start recording"));
@@ -808,7 +817,7 @@ void Studio::showControls()
                          r.bottomRight() - QPoint(controls->width(), controls->height()), r.topLeft(),
                          r.bottomLeft() - QPoint(0, controls->height())}) {
             QRect visible(pos, controls->size());
-            QRect native(screen->geometry().topLeft() +
+            QRect native(Desktop::pixels(screen).topLeft() +
                              (pos - screen->geometry().topLeft()) * screen->devicePixelRatio(),
                          visible.size() * screen->devicePixelRatio());
             if (!area.intersects(native)) {

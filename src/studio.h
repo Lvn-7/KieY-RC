@@ -24,7 +24,7 @@ class Studio : public QWidget
     QPoint dragOffset;
     QRect area, last;
     QString sourceName;
-    quint32 windowId = 0;
+    quintptr windowId = 0;
     int mode = 0;
     QButtonGroup *modes;
     QPushButton *go, *details, *pauseButton, *refresh;
@@ -40,7 +40,7 @@ class Studio : public QWidget
     bool pending = false;
 
     void selectMode(int index);
-    void select(int index, QRect rect, QString name = {}, quint32 id = 0);
+    void select(int index, QRect rect, QString name = {}, quintptr id = 0);
     void updateDetails();
     void updateRecordButton();
     void audioDevices();

@@ -53,6 +53,13 @@ double tone(const QByteArray &audio, int hz)
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
+    require(Output::validFileName("演示 01.mp4") && !Output::validFileName("../movie"), "File name check");
+#ifdef Q_OS_WIN
+    for (const auto &name : {"NUL.mp4", "com1.test", "LPT2", "a:b", "dir\\file", "file?", "demo."})
+        require(!Output::validFileName(name), "Invalid Windows name accepted: " + QString(name));
+#else
+    require(Output::validFileName("a:b") && Output::validFileName("NUL.mp4"), "Linux file name rejected");
+#endif
     QTemporaryDir dir;
     require(dir.isValid(), "Cannot create test directory");
     const auto source = dir.filePath("录制 素材.mkv");
@@ -138,6 +145,11 @@ int main(int argc, char **argv)
         require(result == expected && !exporter.busy(), "Unexpected export result: " + error);
     };
 
+    const auto target = out.path;
+    out.path = source;
+    run(Failed);
+    require(probeMedia(source).size == media.size, "Original video was overwritten");
+    out.path = target;
     run(Done);
     const auto mp4 = probeMedia(out.path, &error);
     require(mp4.size == out.size && mp4.fps == 20 && mp4.audio.size() == 1 &&

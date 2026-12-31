@@ -8,25 +8,51 @@ if(NOT QT_VERSION_MAJOR)
     find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
 endif()
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Concurrent)
-find_package(X11 REQUIRED)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+if(WIN32)
+    add_compile_definitions(NOMINMAX UNICODE _UNICODE WINVER=0x0A00 _WIN32_WINNT=0x0A00)
+    set(desktop_sources
+        src/windows/desktop.cpp
+        src/windows/capture.cpp src/windows/capture.h
+        src/windows/playback.cpp)
+    set(desktop_libraries user32 ole32 uuid winmm dwmapi)
+else()
+    find_package(X11 REQUIRED)
+    set(desktop_libraries X11::X11)
+endif()
 add_library(kiey_ui OBJECT
-    src/ui.cpp src/desktop.cpp src/recorder.cpp src/studio.cpp
+    src/ui.cpp src/desktop.cpp ${desktop_sources} src/desktop.h src/recorder.cpp src/studio.cpp
     src/player.cpp src/strip.cpp src/exporter.cpp src/editor.cpp src/timeline.cpp src/canvas.cpp src/output.cpp
     assets/icons.qrc)
 target_include_directories(kiey_ui PUBLIC src)
-target_link_libraries(kiey_ui PUBLIC Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Concurrent X11::X11)
-target_compile_options(kiey_ui PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(kiey_ui PUBLIC Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Concurrent ${desktop_libraries})
+if(MSVC)
+    target_compile_options(kiey_ui PRIVATE /W4)
+else()
+    target_compile_options(kiey_ui PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 add_executable(kiey-rc src/main.cpp)
 target_link_libraries(kiey-rc PRIVATE kiey_ui)
+if(WIN32)
+    set_target_properties(kiey-rc PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
+
+# Windows uses the portable bundle assembled by windows/package.ps1.
+if(WIN32)
+    return()
+endif()
 include(GNUInstallDirs)
 install(TARGETS kiey-rc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES assets/io.github.kieyrc.KieYRC.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES assets/mark.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME kiey-rc.svg)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/kiey-rc RENAME copyright)
-include(CTest)
-if(BUILD_TESTING)
-    add_subdirectory(tests)
-endif()
 
 # dpkg-shlibdeps discovers linked libraries, but not subprocesses or Qt plugins.
 set(CPACK_GENERATOR DEB)

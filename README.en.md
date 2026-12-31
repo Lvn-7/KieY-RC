@@ -10,6 +10,8 @@ You record your screen, cut out the wait, and turn the clip into a GIF. Then you
 
 **Recording requires X11 / Xorg.** On Wayland you can edit and export existing videos. Click **English** on the recorder to switch languages.
 
+The [Windows 11 x64 build](#windows-11-x64) uses GDI for screen capture and WASAPI for system and microphone audio. It does not require X11.
+
 ## Demo
 
 This 18-second demo shows how to record a region, cut out a section, and set a target size for a looping GIF. Recorded, edited, and exported using KieY-RC itself.
@@ -70,5 +72,22 @@ cd KieY-RC
 ```
 
 Already have the source? Run `./run.sh` in the project directory. It rebuilds changed files and launches the app.
+
+## Windows 11 x64
+
+**Portable build** — Download `KieY-RC-windows-x64.zip` from [Releases](https://github.com/Lvn-7/KieY-RC/releases), extract it and run `kiey-rc.exe`. Keep the target window visible while recording.
+
+**Build from source** — Install the toolchain and Qt 6 in an [MSYS2](https://www.msys2.org/) UCRT64 shell.
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg}
+```
+
+Install FFmpeg in PowerShell. Refresh PATH before running the build script from the project directory.
+
+```powershell
+winget install --id Gyan.FFmpeg.Shared -e
+.\run.ps1
+```
 
 [MIT](LICENSE)

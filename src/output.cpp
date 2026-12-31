@@ -411,7 +411,7 @@ void OutputDialog::start()
     auto name = filename->text().trimmed();
     if (name.endsWith(".mp4", Qt::CaseInsensitive) || name.endsWith(".gif", Qt::CaseInsensitive))
         name.chop(4);
-    if (name.isEmpty() || name.contains('/') || name == "." || name == "..") {
+    if (!Output::validFileName(name)) {
         filename->setFocus();
         return warn(this, i18n::text("请输入有效的文件名，保存目录请单独选择。",
                                      "Enter a valid file name and select the folder separately."));

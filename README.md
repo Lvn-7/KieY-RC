@@ -10,6 +10,8 @@
 
 **录屏需要 X11 / Xorg**。Wayland 下可以剪辑和导出已有视频。录制台顶部可切换中英文。
 
+[Windows 11 x64 版](#windows-11-x64) 使用 GDI 录屏、WASAPI 录制系统声音和麦克风，无需 X11。
+
 ## 操作演示
 
 这段 18 秒的动图展示了如何框选录屏、剪掉多余片段、设置目标大小并导出 GIF。演示本身也由 KieY-RC 录制、剪辑并导出。
@@ -70,5 +72,22 @@ cd KieY-RC
 ```
 
 已有源码时，在项目目录运行 `./run.sh` 即可。脚本会重新编译改动过的文件并启动软件。
+
+## Windows 11 x64
+
+**便携版**　从 [Releases](https://github.com/Lvn-7/KieY-RC/releases) 下载 `KieY-RC-windows-x64.zip`，解压后运行 `kiey-rc.exe`。窗口录制时请保持目标窗口展开。
+
+**从源码构建**　在 [MSYS2](https://www.msys2.org/) UCRT64 终端安装工具链和 Qt 6。
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg}
+```
+
+在 PowerShell 中安装 FFmpeg，刷新 PATH 后在项目目录运行构建脚本。
+
+```powershell
+winget install --id Gyan.FFmpeg.Shared -e
+.\run.ps1
+```
 
 [MIT](LICENSE)

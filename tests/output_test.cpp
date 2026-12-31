@@ -27,6 +27,10 @@ int main(int argc, char **argv)
     qputenv("QT_QPA_PLATFORM", "offscreen");
     for (auto key : {"HOME", "XDG_CONFIG_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_HOME"})
         qputenv(key, sandbox.path().toUtf8());
+#ifdef Q_OS_WIN
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, sandbox.path());
+#endif
     QApplication app(argc, argv);
     app.setOrganizationName("KieY-RC");
     app.setApplicationName("output-test");

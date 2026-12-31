@@ -2,8 +2,12 @@
 #include "audiofilters.h"
 #include "edits.h"
 #include "i18n.h"
+#include "mediatool.h"
 #include <QElapsedTimer>
 #include <QProcess>
+#ifdef Q_OS_WIN
+#include "windows/playback.h"
+#endif
 
 namespace
 {
@@ -16,7 +20,8 @@ QString num(double n)
 // Output B,G,R,A matches QImage::Format_ARGB32 on little-endian CPUs.
 // A detached track can need samples far outside the current video clip.
 // Seek that input separately but keep both sinks on one FFmpeg clock.
-QStringList arguments(const Media &m, const Edit &e, Span part, QSize size, double fps, bool play, Span audio)
+QStringList arguments(const Media &m, const Edit &e, Span part, QSize size, double fps, bool play, Span audio,
+                      const QString &sink)
 {
     QStringList args{"-nostdin", "-v", "error", "-filter_threads", "1", "-filter_complex_threads", "1",
                      "-threads", "2",  "-ss",   num(part.start)};
@@ -46,7 +51,11 @@ QStringList arguments(const Media &m, const Edit &e, Span part, QSize size, doub
 
     if (audible) {
         args << "-map" << "[sound]" << "-ac" << "2" << "-ar" << "48000"
-             << "-f" << "pulse" << "-name" << "KieY-RC" << "-buffer_duration" << "80" << "KieY-RC";
+#ifdef Q_OS_WIN
+             << "-f" << "s16le" << "-flush_packets" << "1" << "-y" << sink;
+#else
+             << "-f" << "pulse" << "-name" << "KieY-RC" << "-buffer_duration" << "80" << sink;
+#endif
     }
     return args;
 }
@@ -184,10 +193,22 @@ void Player::decode()
             part.at += (seek - part.start) / part.speed;
             part.start = seek;
             const double fps = qBound(1., m.fps * part.speed, 30.);
-            const auto sound = audio ? audiofilters::sourceRange(m, e, part.at, part.duration()) : Span{};
+            auto sound = audio ? audiofilters::sourceRange(m, e, part.at, part.duration()) : Span{};
 
+            QString sink = QStringLiteral("KieY-RC");
+#ifdef Q_OS_WIN
+            WindowsPlayback speakers;
+            if (sound.end > sound.start) {
+                sink = speakers.open();
+                if (sink.isEmpty()) {
+                    audio = false;
+                    sound = {};
+                }
+            }
+#endif
             QProcess ffmpeg;
-            ffmpeg.start("ffmpeg", arguments(m, e, part, size, fps, play, sound), QIODevice::ReadOnly);
+            ffmpeg.start(mediaTool("ffmpeg"), arguments(m, e, part, size, fps, play, sound, sink),
+                         QIODevice::ReadOnly);
             if (!ffmpeg.waitForStarted(3000)) {
                 error = i18n::text("无法启动 FFmpeg 预览进程。", "Could not start FFmpeg for preview.");
                 break;
@@ -197,16 +218,28 @@ void Player::decode()
             // The GUI thread never waits for process I/O or frame timing.
             QElapsedTimer clock;
             auto waitUntil = [&](double seconds) {
-                while (active() && clock.elapsed() < qRound64(seconds * 1000))
+                const auto target = qRound64(seconds * 1000);
+                while (active()) {
+                    auto elapsed = clock.elapsed();
+#ifdef Q_OS_WIN
+                    elapsed = speakers.elapsed(elapsed);
+#endif
+                    if (elapsed >= target)
+                        break;
                     QThread::msleep(2);
+                }
             };
             int count = 0;
             while (active()) {
                 QImage image(size, QImage::Format_ARGB32);
                 if (!readFrame(ffmpeg, image, active, error))
                     break;
-                if (count == 0)
+                if (count == 0) {
                     clock.start();
+#ifdef Q_OS_WIN
+                    speakers.start();
+#endif
+                }
                 const double seconds = count++ / fps;
                 const double pts = part.start + seconds * part.speed;
                 if (play && pts >= part.end - 1e-6)
@@ -236,10 +269,10 @@ void Player::decode()
                 return;
             if (!error.isEmpty())
                 break;
-            if (ffmpeg.exitCode() != 0 && (play || !count)) {
+            if ((ffmpeg.exitStatus() != QProcess::NormalExit || ffmpeg.exitCode() != 0) && (play || !count)) {
                 const auto message = QString::fromUtf8(ffmpeg.readAllStandardError()).trimmed();
                 if (sound.end > sound.start) {
-                    // Machines with no PulseAudio service can still preview video.
+                    // Machines with no audio service can still preview video.
                     // FFmpeg can emit video before failing to open the audio sink.
                     const auto warning = i18n::text("音频预览不可用：%1", "Audio preview unavailable: %1");
                     qWarning("%s", qPrintable(warning.arg(message)));
@@ -254,8 +287,16 @@ void Player::decode()
             }
             if (!play)
                 break;
-            if (count)
+            if (count) {
                 waitUntil(part.duration());
+#ifdef Q_OS_WIN
+                // Preserve the last queued samples on normal EOF. A seek or
+                // pause cancels this wait immediately, even if the device stalls.
+                const auto deadline = qRound64(part.duration() * 1000) + 500;
+                while (active() && !speakers.finished() && clock.elapsed() < deadline)
+                    QThread::msleep(2);
+#endif
+            }
         }
 
         QMetaObject::invokeMethod(this, [this, job, play, error] {

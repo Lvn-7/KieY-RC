@@ -8,6 +8,7 @@
 Media probeMedia(const QString &path, QString *error = nullptr);
 
 struct Output {
+    static bool validFileName(const QString &name);
     QString path;
     bool gif = false;
     QSize size;

@@ -1,6 +1,7 @@
 #include "desktop.h"
 #include "i18n.h"
 #include "ui.h"
+#ifndef Q_OS_WIN
 #include <X11/XKBlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
@@ -13,9 +14,11 @@ struct Desktop::Connection {
     int pause = 0;
     QSet<unsigned> down;
 };
+#endif
 
 namespace
 {
+#ifndef Q_OS_WIN
 // Xlib reports failed key grabs and stale window handles asynchronously.
 bool xFailed = false;
 struct CheckedRequest {
@@ -49,6 +52,7 @@ bool grab(Display *d, Window root, int key)
     return !xFailed;
 }
 
+#endif
 class Picker : public QWidget
 {
   public:
@@ -107,10 +111,21 @@ class Picker : public QWidget
     bool dragging = false;
     QRect selected() const
     {
+#ifdef Q_OS_WIN
+        // Use the overlay's own DPI. Pin the far edges to the monitor bounds
+        // so a rounded logical size cannot extend the capture onto another display.
+        const qreal scale = devicePixelRatioF();
+        const QPoint pos = area.topLeft() * scale;
+        const QSize scaled = area.size() * scale;
+        const int w = area.right() == width() - 1 ? bounds.width() - pos.x() : scaled.width();
+        const int h = area.bottom() == height() - 1 ? bounds.height() - pos.y() : scaled.height();
+        return QRect(bounds.topLeft() + pos, QSize(w & ~1, h & ~1)).intersected(bounds);
+#else
         const double scale = double(bounds.width()) / width();
         return QRect(bounds.topLeft() + QPoint(qRound(area.x() * scale), qRound(area.y() * scale)),
                      QSize(qRound(area.width() * scale) & ~1, qRound(area.height() * scale) & ~1))
             .intersected(bounds);
+#endif
     }
     void confirm()
     {
@@ -215,6 +230,14 @@ class Picker : public QWidget
         refresh();
     }
     void mouseDoubleClickEvent(QMouseEvent *) override { confirm(); }
+#ifdef Q_OS_WIN
+    void closeEvent(QCloseEvent *event) override
+    {
+        // Alt+F4 must restore the hidden launcher and dismiss all screen overlays.
+        event->accept();
+        finish({});
+    }
+#endif
     void keyPressEvent(QKeyEvent *e) override
     {
         if (e->key() == Qt::Key_Escape) {
@@ -240,6 +263,7 @@ class Picker : public QWidget
 };
 } // namespace
 
+#ifndef Q_OS_WIN
 Desktop::Desktop(QObject *parent) : QObject(parent), x(new Connection)
 {
     if (QGuiApplication::platformName() != "xcb" || qgetenv("XDG_SESSION_TYPE") == "wayland")
@@ -350,6 +374,7 @@ QRect Desktop::pixels(QScreen *s)
 {
     return QRect(s->geometry().topLeft(), s->size() * s->devicePixelRatio());
 }
+#endif
 
 void Desktop::pickArea(std::function<void(QRect)> callback)
 {

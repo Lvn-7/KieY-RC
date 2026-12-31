@@ -3,7 +3,7 @@
 #include <QtWidgets>
 
 struct WindowInfo {
-    quint32 id;
+    quintptr id;
     QString title;
     QRect rect;
 };
